@@ -1,0 +1,8 @@
+.venv/
+local-model/
+state/
+__pycache__/
+*.pyc
+*.sqlite*
+*.lock.tmp
+.env*

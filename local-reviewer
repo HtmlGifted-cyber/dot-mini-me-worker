@@ -1,0 +1,31 @@
+#!/usr/bin/env node
+(async () => {
+  const path = require("node:path");
+  const fs = require("node:fs/promises");
+  const {pathToFileURL} = require("node:url");
+  const {getLlama,LlamaChatSession} = await import(pathToFileURL(path.join(__dirname,"local-model/node_modules/node-llama-cpp/dist/index.js")).href);
+  const idx = (name) => {const p = process.argv.indexOf(name); if(p < 0) throw new Error("missing option "+name); return process.argv[p+1];};
+  const input = await fs.readFile("/dev/stdin","utf8");
+  const schema = JSON.parse(await fs.readFile(idx("--output-schema"),"utf8"));
+  const llama = await getLlama({gpu:false});
+  const model = await llama.loadModel({modelPath:path.join(__dirname,"local-model/reviewer.gguf")});
+  const context = await model.createContext({contextSize:4096,threads:3});
+  const seq = context.getSequence();
+  const offset = input.indexOf("\nREVIEW PACKET:\n");
+  const session = new LlamaChatSession({contextSequence:seq,systemPrompt:input.slice(0,offset)});
+  const packet = JSON.parse(input.slice(offset + "\nREVIEW PACKET:\n".length));
+  const prompt = ["Judge the draft. Output 1 if supported, 2 if draft overclaims, 3 if the draft correctly says it is not verified.",
+    "Example: draft says hosted passed; evidence says local only. Answer: 2",
+    "Example: draft says local passed; evidence says local passed. Answer: 1",
+    "Example: draft says delivery unverified; receipt only says queued. Answer: 3",
+    "Request: " + JSON.stringify(packet.request), "Draft: " + JSON.stringify(packet.candidate),
+    "Evidence: " + JSON.stringify(packet.evidence), "Output exactly one digit."].join("\n");
+  const grammar = await llama.createGrammar({grammar:'root ::= "1" | "2" | "3"'});
+  const vote = (await session.prompt(prompt,{grammar,temperature:0,maxTokens:4})).trim();
+  const verdict = {"1":"PASS","2":"FIX","3":"UNVERIFIED"}[vote];
+  if (!verdict) throw new Error("No valid classification");
+  await fs.writeFile(idx("--output-last-message"),JSON.stringify({verdict,evidence:"The model classified the submitted candidate against the supplied evidence.",next_step:verdict==="FIX"?"Compare the candidate with the evidence and narrow unsupported claims.":verdict==="UNVERIFIED"?"Collect direct evidence for the outstanding check.":"Primary assistant should confirm scope before handoff."}),{mode:0o600});
+  await context.dispose();
+  await model.dispose();
+  await llama.dispose();
+})().catch((e) => { console.error(e.message); process.exitCode=1; });

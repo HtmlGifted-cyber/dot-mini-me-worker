@@ -1,0 +1,81 @@
+#!/usr/bin/env python3
+"""Local durable queue. Run 'serve' once; 'submit' wakes the waiting loop."""
+import argparse, fcntl, json, os, sqlite3, subprocess, sys, time, uuid
+from pathlib import Path
+HERE = Path(__file__).resolve().parent
+
+def main():
+    os.umask(0o077)
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--db', default=str(HERE / 'state' / 'review.sqlite'))
+    modes = p.add_subparsers(dest='mode', required=True)
+    submit = modes.add_parser('submit')
+    submit.add_argument('--auto', action='store_true', help='Wake a local worker if needed')
+    submit.add_argument('--runner', default=str(HERE / 'local-reviewer'))
+    show = modes.add_parser('status'); show.add_argument('id')
+    serve = modes.add_parser('serve')
+    serve.add_argument('--runner', default='codex')
+    serve.add_argument('--idle-exit', type=float, default=60)
+    a = p.parse_args()
+    path = Path(a.db).resolve()
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    db = sqlite3.connect(path, timeout=5)
+    db.row_factory = sqlite3.Row
+    with db:
+        db.execute('CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY, state TEXT, packet TEXT, verdict TEXT)')
+    if a.mode == 'submit':
+        raw = sys.stdin.buffer.read(65537)
+        try:
+            if len(raw) > 65536: raise ValueError()
+            packet = json.loads(raw)
+            if not isinstance(packet, dict) or not all(isinstance(packet.get(k), str) and packet[k].strip() for k in ('request','candidate','evidence')): raise ValueError()
+        except (ValueError, UnicodeError):
+            p.error('Expected a JSON packet with request, candidate, and evidence.')
+        jid = uuid.uuid4().hex
+        with db: db.execute("INSERT INTO jobs VALUES (?, 'queued', ?, NULL)", (jid, json.dumps(packet)))
+        if a.auto:
+            try:
+                subprocess.Popen([sys.executable, str(Path(__file__).resolve()), '--db', str(path),
+                                  'serve', '--runner', a.runner, '--idle-exit', '30'],
+                                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                 stderr=subprocess.DEVNULL, start_new_session=True)
+            except OSError:
+                with db:
+                    db.execute("UPDATE jobs SET state='done', packet=NULL, verdict=? WHERE id=? AND state='queued'",
+                               (json.dumps(dict(verdict='UNVERIFIED', evidence='The worker could not start.', next_step='No independent verdict was returned.')), jid))
+        print(jid)
+        return
+    if a.mode == 'status':
+        row = db.execute('SELECT state, verdict FROM jobs WHERE id=?', (a.id,)).fetchone()
+        if row is None: sys.exit('Unknown review job.')
+        print(json.dumps({'state': row['state'], 'result': json.loads(row['verdict']) if row['verdict'] else None}))
+        return
+    lock = path.with_suffix('.lock').open('a')
+    try: fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError: return
+    def uncertain(reason):
+        return json.dumps({'verdict':'UNVERIFIED','evidence':reason,'next_step':'Do not claim independent verification.'})
+    with db:
+        db.execute("UPDATE jobs SET state='done', packet=NULL, verdict=? WHERE state='running'", (uncertain('Worker stopped before returning a verdict.'),))
+    idle = time.monotonic()
+    while time.monotonic() - idle < a.idle_exit:
+        with db:
+            row = db.execute("SELECT id, packet FROM jobs WHERE state='queued' ORDER BY rowid LIMIT 1").fetchone()
+            if row: db.execute("UPDATE jobs SET state='running' WHERE id=?", (row['id'],))
+        if not row:
+            time.sleep(0.15)
+            continue
+        try:
+            r = subprocess.run([sys.executable, str(HERE/'review.py'), '--runner', a.runner], input=row['packet'], capture_output=True, text=True, timeout=40)
+            data = json.loads(r.stdout)
+            if r.returncode not in (0,2,3) or data.get('verdict') not in ('PASS','FIX','UNVERIFIED'):
+                raise ValueError()
+            verdict = json.dumps(data)
+        except (ValueError, AttributeError, OSError, subprocess.TimeoutExpired):
+            verdict = uncertain('No valid independent verdict was returned.')
+        with db:
+            db.execute("UPDATE jobs SET state='done', packet=NULL, verdict=? WHERE id=?", (verdict,row['id']))
+        idle = time.monotonic()
+
+if __name__ == '__main__':
+    main()
