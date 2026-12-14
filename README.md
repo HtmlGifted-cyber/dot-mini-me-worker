@@ -47,7 +47,9 @@ Use `Mini-Me status JOB_ID` to check an earlier job, or `Mini-Me --no-wait` to r
 Mini-Me name "Lab Reviewer"
 ```
 
-Or type `Mini-Me name` to see the current name and enter a new one. The display label appears when a review starts, is stored only in this checkout's ignored local state, and is never sent to the model, GitHub, or GitMCP. Set it back to `Mini-Me` to restore the default label. Naming does not change the terminal command, model, connection, or permissions.
+Or type `Mini-Me name` to enter a name interactively. Naming the worker `Galactica` also installs a `Galactica` terminal command in `~/.local/bin`. Spaces become hyphens: `Lab Reviewer` launches with `Lab-Reviewer`. Commands are case-sensitive. If the launcher folder is not on PATH, use the full path that Mini-Me prints.
+
+It does not overwrite existing commands or edit your shell startup files. Renaming retires the prior named link only if it still belongs to this checkout. The original `Mini-Me` command stays available. The display label is stored only in ignored local state and never sent to the model, GitHub, or GitMCP. Naming does not change the model, connections, or permissions.
 
 ## Check for updates
 
