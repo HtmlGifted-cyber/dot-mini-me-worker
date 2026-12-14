@@ -44,12 +44,20 @@ def main():
     parser.add_argument("--claim", choices=CATEGORIES)
     parser.add_argument("--proof", choices=CATEGORIES, action="append")
     parser.add_argument("--no-wait", action="store_true", help="Return after printing the job ID")
-    parser.add_argument("action", nargs="?", choices=("status",))
+    parser.add_argument("--check-only", action="store_true", help="Check for updates without applying them")
+    parser.add_argument("action", nargs="?", choices=("status", "check-updates"))
     parser.add_argument("job_id", nargs="?")
     a = parser.parse_args()
     if bool(a.claim) != bool(a.proof):
         parser.error("provide --claim and at least one --proof together")
-    if a.action and not a.job_id:
+    if a.action == "check-updates":
+        if a.job_id or a.claim or a.proof or a.no_wait:
+            parser.error("check-updates takes only the optional --check-only flag")
+        from update_worker import main as update_main
+        return update_main(a.check_only)
+    if a.check_only:
+        parser.error("--check-only is for check-updates")
+    if a.action == "status" and not a.job_id:
         parser.error("status requires a job ID")
     job_id = None
     try:

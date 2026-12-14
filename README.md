@@ -41,6 +41,18 @@ The installer links `Mini-Me` into `~/.local/bin` and does not modify shell star
 
 Use `Mini-Me status JOB_ID` to check an earlier job, or `Mini-Me --no-wait` to return after submission. An evidence category can be supplied explicitly, e.g. `Mini-Me --claim hosted-test --proof local-test`; without a matching evidence category, a model vote alone cannot verify a claim.
 
+## Check for updates
+
+```sh
+Mini-Me check-updates
+```
+
+The command fetches the approved upstream `main`, shows the commits and changed-file summary, and asks before applying that exact revision. For a report without applying, use `Mini-Me check-updates --check-only`. If the command is not on your PATH, use `~/.local/bin/Mini-Me` or `./Mini-Me` from the checkout.
+
+Updates are local, on demand, and fast-forward only. The updater refuses a different remote, a divergent branch, tracked local edits, or protected changes to the knowledge, MCP, model connection, update code, dependencies, or Git controls. Those changes require separate manual review. It also refuses to apply while the review worker is active. It does not run newly fetched code, start reviews, install dependencies, change the locked URL, or schedule anything. A successful result verifies the checked-out commit, not the behavior of the new code.
+
+If your installed version predates this command, review and pull this release once from the repo before using it.
+
 ## Fixed Dot Skills knowledge source
 
 The one upstream MCP knowledge source is [AI Skills on GitMCP](https://gitmcp.io/HtmlGifted-cyber/ai-skills). The worker reads Check Before Handoff, Evidence Reconciliation, and Smallest Real-World Test from that connection only. The approved files are pinned to a repository revision and content digests. Each review uses a verified local snapshot of those skills, so it does not need to re-download them for every packet. Run `knowledge.py` to fetch and validate that snapshot. If no valid snapshot is present, the worker attempts to refresh only that source; if it cannot verify the skills, it returns `UNVERIFIED`. Repointing the source or upgrading its pinned revision requires a code change.
