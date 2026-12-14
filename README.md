@@ -41,6 +41,14 @@ The installer links `Mini-Me` into `~/.local/bin` and does not modify shell star
 
 Use `Mini-Me status JOB_ID` to check an earlier job, or `Mini-Me --no-wait` to return after submission. An evidence category can be supplied explicitly, e.g. `Mini-Me --claim hosted-test --proof local-test`; without a matching evidence category, a model vote alone cannot verify a claim.
 
+## Name your worker
+
+```sh
+Mini-Me name "Lab Reviewer"
+```
+
+Or type `Mini-Me name` to see the current name and enter a new one. The display label appears when a review starts, is stored only in this checkout's ignored local state, and is never sent to the model, GitHub, or GitMCP. Set it back to `Mini-Me` to restore the default label. Naming does not change the terminal command, model, connection, or permissions.
+
 ## Check for updates
 
 ```sh
