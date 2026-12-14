@@ -41,7 +41,7 @@ def finish(verdict, evidence, next_step):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--runner", default="codex")
-    parser.add_argument("--timeout", type=int, default=30)
+    parser.add_argument("--timeout", type=int, default=60)
     args = parser.parse_args()
     try:
         raw = sys.stdin.buffer.read(65537)
@@ -83,6 +83,15 @@ def main():
                 msg = "The separate model process could not complete the review."
                 if "read-only file system" in proc.stderr.lower():
                     msg = "The separate model process was blocked by a read-only filesystem."
+                local_errors = {
+                    "MINI_ME_OLLAMA_MODEL_MISSING": "Local Ollama does not have qwen2.5:3b installed.",
+                    "MINI_ME_OLLAMA_UNAVAILABLE": "Local Ollama is not reachable at 127.0.0.1:11434.",
+                    "MINI_ME_OLLAMA_TIMED_OUT": "Local Ollama did not finish the review in time.",
+                    "MINI_ME_OLLAMA_INVALID_RESPONSE": "Local Ollama did not return a valid review."
+                }
+                labels = set(proc.stderr.splitlines()) & local_errors.keys()
+                if len(labels) == 1:
+                    msg = local_errors[labels.pop()]
                 return finish("UNVERIFIED", msg, "No independent verdict was returned.")
             with open(output, encoding="utf-8") as f:
                 result = json.load(f)

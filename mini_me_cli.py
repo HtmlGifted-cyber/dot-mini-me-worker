@@ -72,7 +72,7 @@ def main():
             print("Check it later: Mini-Me status " + job_id)
             return 0
         print("Waiting for the local reviewer...", flush=True)
-        deadline = time.monotonic() + 55
+        deadline = time.monotonic() + 84
         while time.monotonic() < deadline:
             record = status(job_id)
             if record["state"] == "done":

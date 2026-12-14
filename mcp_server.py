@@ -77,7 +77,7 @@ async def call_tool(name, arguments):
             jid = (await queue_command("submit", "--auto", packet=json.dumps(arguments).encode())).strip()
             if not re.fullmatch(r"[a-f0-9]{32}", jid):
                 raise ValueError("Invalid job receipt")
-            deadline = asyncio.get_running_loop().time() + 55
+            deadline = asyncio.get_running_loop().time() + 84
             while asyncio.get_running_loop().time() < deadline:
                 record = json.loads(await queue_command("status", jid))
                 if record.get("state") == "done":

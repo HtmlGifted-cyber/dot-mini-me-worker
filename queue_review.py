@@ -11,10 +11,10 @@ def main():
     modes = p.add_subparsers(dest='mode', required=True)
     submit = modes.add_parser('submit')
     submit.add_argument('--auto', action='store_true', help='Wake a local worker if needed')
-    submit.add_argument('--runner', default=str(HERE / 'local-reviewer'))
+    submit.add_argument('--runner', default=str(HERE / 'auto-reviewer'))
     show = modes.add_parser('status'); show.add_argument('id')
     serve = modes.add_parser('serve')
-    serve.add_argument('--runner', default='codex')
+    serve.add_argument('--runner', default=str(HERE / 'auto-reviewer'))
     serve.add_argument('--idle-exit', type=float, default=60)
     a = p.parse_args()
     path = Path(a.db).resolve()
@@ -66,7 +66,7 @@ def main():
             time.sleep(0.15)
             continue
         try:
-            r = subprocess.run([sys.executable, str(HERE/'review.py'), '--runner', a.runner], input=row['packet'], capture_output=True, text=True, timeout=52)
+            r = subprocess.run([sys.executable, str(HERE/'review.py'), '--runner', a.runner], input=row['packet'], capture_output=True, text=True, timeout=80)
             data = json.loads(r.stdout)
             if r.returncode not in (0,2,3) or data.get('verdict') not in ('PASS','FIX','UNVERIFIED'):
                 raise ValueError()

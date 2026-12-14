@@ -16,7 +16,9 @@ mv local-model/reviewer.gguf.part local-model/reviewer.gguf
 .venv/bin/python knowledge.py
 ```
 
-The model download is approximately 470 MiB. It is not included in the repo. Review packets are evaluated locally, not sent to a model API.
+**Already using Ollama?** After installing the Python requirements, you can skip the Node install and model download if your local `ollama list` shows `qwen2.5:3b`. Run the skills check with `.venv/bin/python knowledge.py` (or import a verified snapshot). With no bundled model configured, the launcher checks and uses only `qwen2.5:3b` at `127.0.0.1:11434`. It does not pull a model, reconfigure Ollama, honor a remote model-server setting, or send a review to GitMCP. If the bundled model is configured, it takes precedence. The API calls follow the [Ollama chat](https://docs.ollama.com/api/chat) and [list models](https://docs.ollama.com/api/tags) contracts.
+
+The optional bundled model download is approximately 470 MiB. It is not included in the repo. Review packets are evaluated locally, not sent to a model API.
 
 ```sh
 job=$(printf '%s' '{"request":"Verify the hosted site.","candidate":"The hosted site passed.","evidence":"Only local tests passed.","claim":"hosted-test","proof":["local-test"]}' | .venv/bin/python queue_review.py submit --auto)
@@ -35,7 +37,7 @@ To make it a one-word command from any directory, run once:
 bash install-mini-me.sh
 ```
 
-The installer links `Mini-Me` into `~/.local/bin` and does not modify shell startup files or overwrite an existing command. If that directory is not on your PATH, use `~/.local/bin/Mini-Me` or configure your shell separately. Keep the checkout in place. The command is case-sensitive. No installer step downloads a model or uses an existing Ollama installation.
+The installer links `Mini-Me` into `~/.local/bin` and does not modify shell startup files or overwrite an existing command. If that directory is not on your PATH, use `~/.local/bin/Mini-Me` or configure your shell separately. Keep the checkout in place. The command is case-sensitive. No installer step downloads a model. Inference starts only when you submit a review.
 
 Use `Mini-Me status JOB_ID` to check an earlier job, or `Mini-Me --no-wait` to return after submission. An evidence category can be supplied explicitly, e.g. `Mini-Me --claim hosted-test --proof local-test`; without a matching evidence category, a model vote alone cannot verify a claim.
 
@@ -73,6 +75,7 @@ The server exposes exactly one tool, `review_draft`. A caller can supply review 
 ## Verification and limits
 
 ```sh
+.venv/bin/python tests/test_ollama.py
 .venv/bin/python tests/test_knowledge.py
 .venv/bin/python tests/test_queue.py
 .venv/bin/python tests/test_mcp.py
