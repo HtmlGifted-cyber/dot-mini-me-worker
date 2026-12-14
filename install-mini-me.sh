@@ -22,3 +22,7 @@ case ":$PATH:" in
   *) printf 'This directory is not on PATH: %s\n' "$bin"
      printf 'Run directly: %q\n' "$dest" ;;
 esac
+
+if [[ -t 0 && -t 1 && -x "$here/.venv/bin/python" ]]; then
+  "$dest" setup-name
+fi

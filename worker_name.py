@@ -121,3 +121,21 @@ def rename(value=None):
     except (ValueError, OSError) as e:
         print(str(e))
         return 1
+
+
+def setup_name():
+    """Offer a name exactly once, and only when someone is at the terminal."""
+    import sys
+    if not (sys.stdin.isatty() and sys.stdout.isatty()):
+        return 0
+    try:
+        checked(read_profile().get("name"))
+        return 0
+    except ValueError:
+        pass
+    try:
+        value = input("Name your worker (Enter keeps Mini-Me): ")
+    except (EOFError, KeyboardInterrupt):
+        print("\nNo name change saved.")
+        return 130
+    return rename(value.strip() or DEFAULT)

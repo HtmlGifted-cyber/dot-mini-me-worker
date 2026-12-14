@@ -37,7 +37,7 @@ To make it a one-word command from any directory, run once:
 bash install-mini-me.sh
 ```
 
-The installer links `Mini-Me` into `~/.local/bin` and does not modify shell startup files or overwrite an existing command. If that directory is not on your PATH, use `~/.local/bin/Mini-Me` or configure your shell separately. Keep the checkout in place. The command is case-sensitive. No installer step downloads a model. Inference starts only when you submit a review.
+The installer links `Mini-Me` into `~/.local/bin` and does not modify shell startup files or overwrite an existing command. When run interactively after the Python environment is ready, it offers to name a new worker. Press Enter to keep the default. If naming hasn’t run during setup, the first interactive launch offers it, including the first launch after an update. Existing names are preserved; noninteractive runs do not prompt for a name. If that directory is not on your PATH, use `~/.local/bin/Mini-Me` or configure your shell separately. Keep the checkout in place. The command is case-sensitive. No installer step downloads a model. Inference starts only when you submit a review.
 
 Use `Mini-Me status JOB_ID` to check an earlier job, or `Mini-Me --no-wait` to return after submission. An evidence category can be supplied explicitly, e.g. `Mini-Me --claim hosted-test --proof local-test`; without a matching evidence category, a model vote alone cannot verify a claim.
 
@@ -47,7 +47,7 @@ Use `Mini-Me status JOB_ID` to check an earlier job, or `Mini-Me --no-wait` to r
 Mini-Me name "Lab Reviewer"
 ```
 
-Or type `Mini-Me name` to enter a name interactively. Naming the worker `Galactica` also installs a `Galactica` terminal command in `~/.local/bin`. Spaces become hyphens: `Lab Reviewer` launches with `Lab-Reviewer`. Commands are case-sensitive. If the launcher folder is not on PATH, use the full path that Mini-Me prints.
+Or type `Mini-Me name` to enter a name interactively. Naming the worker `Galactica` also installs a `Galactica` terminal command in `~/.local/bin`. Spaces become hyphens: `Lab Reviewer` launches with `Lab-Reviewer`. Commands are case-sensitive: `Galactica` and `galactica` are different. Choose lowercase during setup if that is what you want to type. If the launcher folder is not on PATH, use the full path that Mini-Me prints.
 
 It does not overwrite existing commands or edit your shell startup files. Renaming retires the prior named link only if it still belongs to this checkout. The original `Mini-Me` command stays available. The display label is stored only in ignored local state and never sent to the model, GitHub, or GitMCP. Naming does not change the model, connections, or permissions.
 
