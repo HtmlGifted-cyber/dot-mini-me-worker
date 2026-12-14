@@ -66,7 +66,7 @@ def main():
             time.sleep(0.15)
             continue
         try:
-            r = subprocess.run([sys.executable, str(HERE/'review.py'), '--runner', a.runner], input=row['packet'], capture_output=True, text=True, timeout=40)
+            r = subprocess.run([sys.executable, str(HERE/'review.py'), '--runner', a.runner], input=row['packet'], capture_output=True, text=True, timeout=52)
             data = json.loads(r.stdout)
             if r.returncode not in (0,2,3) or data.get('verdict') not in ('PASS','FIX','UNVERIFIED'):
                 raise ValueError()

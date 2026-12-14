@@ -13,6 +13,7 @@ mkdir -p local-model
 npm --prefix local-model install --ignore-scripts --no-audit node-llama-cpp@3.14.4
 curl -fL https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf -o local-model/reviewer.gguf.part
 mv local-model/reviewer.gguf.part local-model/reviewer.gguf
+.venv/bin/python knowledge.py
 ```
 
 The model download is approximately 470 MiB. It is not included in the repo. Review packets are evaluated locally, not sent to a model API.
@@ -24,7 +25,13 @@ job=$(printf '%s' '{"request":"Verify the hosted site.","candidate":"The hosted 
 
 Check status again if it is queued or running. This example should return `FIX`: a local test is not hosted evidence. Waiting jobs and prior results survive a process restart. Interrupted reviews are marked unverified instead of silently replayed.
 
-## Single fixed MCP connection
+## Fixed Dot Skills knowledge source
+
+The one upstream MCP knowledge source is [AI Skills on GitMCP](https://gitmcp.io/HtmlGifted-cyber/ai-skills). The worker reads Check Before Handoff, Evidence Reconciliation, and Smallest Real-World Test from that connection only. The approved files are pinned to a repository revision and content digests. Each review uses a verified local snapshot of those skills, so it does not need to re-download them for every packet. Run `knowledge.py` to fetch and validate that snapshot. If no valid snapshot is present, the worker attempts to refresh only that source; if it cannot verify the skills, it returns `UNVERIFIED`. Repointing the source or upgrading its pinned revision requires a code change.
+
+Only fixed public documentation requests go upstream. Drafts, evidence, results, credentials, and private memory do not. The skills guide the local review; they do not grant tools, access, or permission to run a test. If direct evidence of an authorized test is missing, the worker identifies the gap rather than claiming the test ran.
+
+## Single fixed local MCP interface
 
 Configure exactly one **local stdio** server in an MCP client. Use the absolute paths for your clone:
 
@@ -39,11 +46,12 @@ Configure exactly one **local stdio** server in an MCP client. Use the absolute 
 }
 ```
 
-The server exposes exactly one tool, `review_draft`. A caller can supply review text and optional evidence categories, but cannot select a model, command, URL, database, or another connector. It has no HTTP listener, network-based MCP client, tool for executing commands, or access to the caller's apps. This is fixed by the implementation; someone with write access to the source can still modify it. A GitHub URL is not a hosted MCP endpoint.
+The server exposes exactly one tool, `review_draft`. A caller can supply review text and optional evidence categories, but cannot select a model, command, URL, database, or another connector. It has no HTTP listener, tool for executing commands, or access to the caller's apps. Its only outbound MCP connection is the fixed documentation source above. This is fixed by the implementation; someone with write access to the source can still modify it. A GitHub URL is not a hosted MCP endpoint.
 
 ## Verification and limits
 
 ```sh
+.venv/bin/python tests/test_knowledge.py
 .venv/bin/python tests/test_queue.py
 .venv/bin/python tests/test_mcp.py
 ```
