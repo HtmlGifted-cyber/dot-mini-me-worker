@@ -1,4 +1,5 @@
 """Pinned public skill guidance; the only upstream MCP is GitMCP."""
+import argparse
 import asyncio
 import hashlib
 import json
@@ -6,6 +7,7 @@ import os
 import tempfile
 from pathlib import Path
 
+import anyio
 import httpx
 from mcp import ClientSession
 from mcp.client.sse import sse_client
@@ -62,16 +64,19 @@ async def fetch_tools(streams):
 
 async def refresh():
     try:
-        async with asyncio.timeout(8):
+        with anyio.fail_after(8):
             async with http_factory() as client:
                 async with streamable_http_client(SOURCE, http_client=client) as streams:
                     docs = await fetch_tools(streams)
-    except Exception:
+    except Exception as http_error:
         # Both transports address the same approved service, never a second source.
-        async with asyncio.timeout(8):
-            async with sse_client(SOURCE, timeout=5, sse_read_timeout=6,
-                                  httpx_client_factory=http_factory) as streams:
-                docs = await fetch_tools(streams)
+        try:
+            with anyio.fail_after(8):
+                async with sse_client(SOURCE, timeout=5, sse_read_timeout=6,
+                                      httpx_client_factory=http_factory) as streams:
+                    docs = await fetch_tools(streams)
+        except Exception as sse_error:
+            raise RefreshError(error_label(http_error), error_label(sse_error)) from None
     save(docs)
     return docs
 
@@ -88,19 +93,64 @@ def save(docs):
         if tmp is not None and os.path.exists(tmp):
             os.unlink(tmp)
 
+def error_label(error):
+    errors = getattr(error, "exceptions", ())
+    if errors:
+        return ", ".join(sorted({error_label(e) for e in errors}))
+    if isinstance(error, (TimeoutError, httpx.TimeoutException)):
+        return "timed out"
+    if isinstance(error, httpx.HTTPStatusError):
+        return f"HTTP {error.response.status_code}"
+    if isinstance(error, httpx.RequestError):
+        return "connection failed"
+    if isinstance(error, ValueError):
+        return "response failed validation"
+    return "protocol or setup error"
+
+class RefreshError(Exception):
+    def __init__(self, http, sse):
+        super().__init__(f"streamable HTTP: {http}; SSE: {sse}")
+
+def read_snapshot(path):
+    with Path(path).open(encoding="utf-8") as f:
+        data = f.read(24001)
+    if len(data) > 24000:
+        raise ValueError("Skill snapshot too large")
+    return validate(json.loads(data))
+
+def import_snapshot(path):
+    # Validate all three documents before an atomic cache write.
+    docs = read_snapshot(path)
+    save(docs)
+    return docs
+
 def load_skills():
     try:
-        with CACHE.open(encoding="utf-8") as f:
-            data = f.read(24001)
-        if len(data) > 24000:
-            raise ValueError("Skill cache too large")
-        return validate(json.loads(data))
+        return read_snapshot(CACHE)
     except (OSError, ValueError):
         return asyncio.run(refresh())
 
-if __name__ == "__main__":
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest="command")
+    sub.add_parser("refresh", help="Fetch pinned skills from the locked GitMCP source")
+    snapshot = sub.add_parser("import-snapshot", help="Verify and import a local snapshot")
+    snapshot.add_argument("path", type=Path)
+    args = parser.parse_args()
+    if args.command == "import-snapshot":
+        try:
+            import_snapshot(args.path)
+        except (OSError, ValueError):
+            raise SystemExit("Snapshot import rejected: file unreadable or content does not match the three pinned skills.")
+        print("Verified skills saved.")
+        return
     try:
         asyncio.run(refresh())
+    except RefreshError as error:
+        raise SystemExit(f"Unable to verify skills from the fixed GitMCP connection ({error}).")
     except Exception:
-        raise SystemExit("Unable to fetch and validate skills from the fixed GitMCP connection.")
+        raise SystemExit("Unable to fetch or store the pinned skills from the fixed GitMCP connection.")
     print(f"Verified three skills at {REVISION}.")
+
+if __name__ == "__main__":
+    main()

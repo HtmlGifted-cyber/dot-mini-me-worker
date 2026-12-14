@@ -18,8 +18,17 @@ async def unavailable():
 with tempfile.TemporaryDirectory() as tmp:
     cache = Path(tmp) / "skills.json"
     with patch.object(knowledge, "CACHE", cache), patch.object(knowledge, "refresh", unavailable):
-        knowledge.save(docs)
+        incoming = Path(tmp) / "snapshot.json"
+        incoming.write_text(json.dumps(docs))
+        assert knowledge.import_snapshot(incoming) == docs
         assert knowledge.load_skills() == docs
+        incoming.write_text(json.dumps(dict(docs, **{"check-before-handoff": "tampered"})))
+        try:
+            knowledge.import_snapshot(incoming)
+        except ValueError:
+            assert knowledge.load_skills() == docs
+        else:
+            raise AssertionError("tampered import replaced the valid cache")
         cache.write_text(json.dumps(dict(docs, **{"check-before-handoff": "tampered"})))
         try:
             knowledge.load_skills()

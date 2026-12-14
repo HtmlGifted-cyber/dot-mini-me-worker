@@ -29,6 +29,14 @@ Check status again if it is queued or running. This example should return `FIX`:
 
 The one upstream MCP knowledge source is [AI Skills on GitMCP](https://gitmcp.io/HtmlGifted-cyber/ai-skills). The worker reads Check Before Handoff, Evidence Reconciliation, and Smallest Real-World Test from that connection only. The approved files are pinned to a repository revision and content digests. Each review uses a verified local snapshot of those skills, so it does not need to re-download them for every packet. Run `knowledge.py` to fetch and validate that snapshot. If no valid snapshot is present, the worker attempts to refresh only that source; if it cannot verify the skills, it returns `UNVERIFIED`. Repointing the source or upgrading its pinned revision requires a code change.
 
+If the live connection times out, an operator who already verified the exact pinned files can provide a snapshot JSON (an object mapping the three skill names to their full text). Import it with:
+
+```sh
+.venv/bin/python knowledge.py import-snapshot Mini-Me-Verified-Skills.json
+```
+
+This command verifies all three fingerprints before replacing the local cache and rejects altered, missing, or extra entries. It does not change the connection or prove that live refresh works. Run `.venv/bin/python knowledge.py refresh` to diagnose the live connection; it reports the failure category for both transports without printing session data.
+
 Only fixed public documentation requests go upstream. Drafts, evidence, results, credentials, and private memory do not. The skills guide the local review; they do not grant tools, access, or permission to run a test. If direct evidence of an authorized test is missing, the worker identifies the gap rather than claiming the test ran.
 
 ## Single fixed local MCP interface
