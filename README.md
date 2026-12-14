@@ -25,6 +25,20 @@ job=$(printf '%s' '{"request":"Verify the hosted site.","candidate":"The hosted 
 
 Check status again if it is queued or running. This example should return `FIX`: a local test is not hosted evidence. Waiting jobs and prior results survive a process restart. Interrupted reviews are marked unverified instead of silently replayed.
 
+## Interactive terminal launcher
+
+After setup, run `./Mini-Me`. It asks for the request, candidate, and evidence, starts the local worker, prints a job ID, and waits for a verdict. Submit short, redacted text. Press Ctrl+C before submission to cancel, or after submission to stop waiting without deleting the job.
+
+To make it a one-word command from any directory, run once:
+
+```sh
+bash install-mini-me.sh
+```
+
+The installer links `Mini-Me` into `~/.local/bin` and does not modify shell startup files or overwrite an existing command. If that directory is not on your PATH, use `~/.local/bin/Mini-Me` or configure your shell separately. Keep the checkout in place. The command is case-sensitive. No installer step downloads a model or uses an existing Ollama installation.
+
+Use `Mini-Me status JOB_ID` to check an earlier job, or `Mini-Me --no-wait` to return after submission. An evidence category can be supplied explicitly, e.g. `Mini-Me --claim hosted-test --proof local-test`; without a matching evidence category, a model vote alone cannot verify a claim.
+
 ## Fixed Dot Skills knowledge source
 
 The one upstream MCP knowledge source is [AI Skills on GitMCP](https://gitmcp.io/HtmlGifted-cyber/ai-skills). The worker reads Check Before Handoff, Evidence Reconciliation, and Smallest Real-World Test from that connection only. The approved files are pinned to a repository revision and content digests. Each review uses a verified local snapshot of those skills, so it does not need to re-download them for every packet. Run `knowledge.py` to fetch and validate that snapshot. If no valid snapshot is present, the worker attempts to refresh only that source; if it cannot verify the skills, it returns `UNVERIFIED`. Repointing the source or upgrading its pinned revision requires a code change.
