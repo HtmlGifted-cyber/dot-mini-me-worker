@@ -65,15 +65,17 @@ If your installed version predates this command, review and pull this release on
 
 ## Fixed Dot Skills knowledge source
 
-The one upstream MCP knowledge source is [AI Skills on GitMCP](https://gitmcp.io/HtmlGifted-cyber/ai-skills). The worker reads Check Before Handoff, Evidence Reconciliation, and Smallest Real-World Test from that connection only. The approved files are pinned to a repository revision and content digests. Each review uses a verified local snapshot of those skills, so it does not need to re-download them for every packet. Run `knowledge.py` to fetch and validate that snapshot. If no valid snapshot is present, the worker attempts to refresh only that source; if it cannot verify the skills, it returns `UNVERIFIED`. Repointing the source or upgrading its pinned revision requires a code change.
+The one upstream MCP knowledge source is [AI Skills on GitMCP](https://gitmcp.io/HtmlGifted-cyber/ai-skills). The worker reads `chatgpt/dot/mini-me/manifest.json` from the `master` branch and then each listed `chatgpt/dot/mini-me/<name>/SKILL.md`, from that connection only. Every file must match the SHA-256 in the manifest, stay within 8000 characters, and use a plain lowercase skill name. Skills are cached locally in `state/` and re-fetched from `master` when the cache is more than a day old, so updates flow through without a code change. If a refresh fails or does not verify, the last good snapshot is kept; with no valid snapshot the worker returns `UNVERIFIED`. Repointing the source requires a code change.
 
-If the live connection times out, an operator who already verified the exact pinned files can provide a snapshot JSON (an object mapping the three skill names to their full text). Import it with:
+**No self-replicating workers.** The folder is generated from the public skills with the Mini-Me creation skill left out. As a second lock, the worker rejects the whole refresh if any manifest name contains `mini-me` or any skill text mentions `mini-me-worker`. Following `master` means the skills are only as trustworthy as that repository, the same trust the worker already places in it; the manifest digests protect against corruption in transit, not against a malicious push, and the denylist above is checked on every refresh. The review prompt includes the three core review skills first, then others while they fit a small size budget.
+
+If the live connection times out, an operator who already verified the files can provide a snapshot JSON (`{"manifest": {name: sha256}, "skills": {name: text}}`). Import it with:
 
 ```sh
 .venv/bin/python knowledge.py import-snapshot Mini-Me-Verified-Skills.json
 ```
 
-This command verifies all three fingerprints before replacing the local cache and rejects altered, missing, or extra entries. It does not change the connection or prove that live refresh works. Run `.venv/bin/python knowledge.py refresh` to diagnose the live connection; it reports the failure category for both transports without printing session data.
+This command verifies every fingerprint and the denylist before replacing the local cache and rejects altered, missing, or extra entries. It does not change the connection or prove that live refresh works. Run `.venv/bin/python knowledge.py refresh` to diagnose the live connection; it reports the failure category for both transports without printing session data.
 
 Only fixed public documentation requests go upstream. Drafts, evidence, results, credentials, and private memory do not. The skills guide the local review; they do not grant tools, access, or permission to run a test. If direct evidence of an authorized test is missing, the worker identifies the gap rather than claiming the test ran.
 
