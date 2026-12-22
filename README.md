@@ -106,3 +106,49 @@ The server exposes exactly one tool, `review_draft`. A caller can supply review 
 ```
 
 The local model is advisory and can be wrong. A hard check rejects a claim whose stated evidence category does not match. Categories are declarations, not authentication of evidence. A model vote without matching evidence does not prove the result. Use minimal, redacted packets; pending packets and results are held in a local SQLite database. Completed packets are logically removed, not securely erased from disk. Do not include secrets or unrelated user data. No model weights, runtime data, or credentials belong in Git.
+
+## Continuous conversation memory
+
+Each installation now has one durable logical conversation in its existing local
+`state/review.sqlite` (or explicitly selected queue database). A random stable
+conversation ID survives process restarts. Each review gets a new subordinate
+session ID, with queued, started, completed, or interrupted events committed
+alongside the job state. No past session grants permissions or replays an
+interrupted review.
+
+```sh
+./Mini-Me timeline
+./Mini-Me remember
+```
+
+`timeline` shows the latest 20 events, the stable conversation ID, and a bounded
+context selected from operator-approved redacted notes. At the queue entry point,
+use `timeline --limit 50` or pipe one redacted note into `remember`. Notes are
+append-only, limited to 800 characters each, and the latest notes contribute at
+most 1,200 JSON characters to a fresh review. Large prompts omit historical
+context rather than exceeding the local model budget. Historical context is
+untrusted reference only: neither permission nor evidence for a new claim.
+Explicitly use the latest source evidence for every independent review.
+
+The worker automatically records only review lifecycle metadata and verdict
+category; it does not start retaining completed raw review packets. An operator
+may persist a redacted project decision with `remember`; do not include secrets,
+credentials, personal information, raw evidence, or unapproved private records.
+The existing queue still logically clears completed review packets. The database
+is ignored by Git and remains local to the installation. Proof and Trace must
+keep independent database paths. No memory, identity, permissions, or model data
+belong in the public repository. This is a local implementation, not a claim
+about any other platform's architecture.
+
+Run `python tests/test_timeline.py` for the multi-process continuity,
+interruption, bounded context, and isolation checks.
+
+### Release workflow
+
+The operator-maintained Test Mini-Me installation is the first destination for
+future changes. Keep it separate from operational workers, with a distinct
+database and no copied operational notes or review records. Run the full
+regression suite and an actual local model review there before publishing
+source-only changes. Then review and apply the exact upstream revision to
+existing workers using their updater; verify their own identities and retained
+state. Do not automatically create workers or update a running review process.

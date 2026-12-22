@@ -46,11 +46,23 @@ def main():
     parser.add_argument("--proof", choices=CATEGORIES, action="append")
     parser.add_argument("--no-wait", action="store_true", help="Return after printing the job ID")
     parser.add_argument("--check-only", action="store_true", help="Check for updates without applying them")
-    parser.add_argument("action", nargs="?", choices=("status", "check-updates", "name", "setup-name"))
+    parser.add_argument("action", nargs="?", choices=("status", "check-updates", "name", "setup-name", "timeline", "remember"))
     parser.add_argument("job_id", nargs="?")
     a = parser.parse_args()
     if bool(a.claim) != bool(a.proof):
         parser.error("provide --claim and at least one --proof together")
+    if a.action in ("timeline","remember"):
+        if a.claim or a.proof or a.no_wait or a.check_only or a.job_id:
+            parser.error("timeline and remember take no arguments")
+        try:
+            if a.action == "timeline":
+                print(queue("timeline"))
+            else:
+                print("Enter a short redacted note; it is stored locally and may inform future reviews.")
+                print(queue("remember", packet=field("Memory note: ")))
+            return 0
+        except (RuntimeError, OSError, EOFError, KeyboardInterrupt):
+            return 1
     if a.action == "setup-name":
         if a.job_id or a.claim or a.proof or a.no_wait or a.check_only:
             parser.error("setup-name takes no arguments")
