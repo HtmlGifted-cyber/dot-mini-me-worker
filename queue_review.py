@@ -16,6 +16,7 @@ def main():
     show = modes.add_parser('status'); show.add_argument('id')
     history = modes.add_parser('timeline'); history.add_argument('--limit', type=int, default=20)
     modes.add_parser('remember', help='Read one explicitly approved, redacted note from stdin')
+    modes.add_parser('checkpoint', help='Save an operator-approved structured baseline from JSON stdin')
     serve = modes.add_parser('serve')
     serve.add_argument('--runner', default=str(HERE / 'auto-reviewer'))
     serve.add_argument('--idle-exit', type=float, default=60)
@@ -29,6 +30,18 @@ def main():
         timeline.init(db)
     if a.mode == 'timeline':
         print(json.dumps({'conversation_id':timeline.conversation_id(db),'events':timeline.recent(db,a.limit),'context':timeline.context(db)}))
+        return
+    if a.mode == 'checkpoint':
+        try:
+            raw=sys.stdin.read(16385)
+            if len(raw)>16384: raise ValueError("Checkpoint is too large.")
+            payload=json.loads(raw)
+            if not isinstance(payload,dict): raise ValueError("Expected a JSON checkpoint.")
+            with db:
+                db.execute('BEGIN IMMEDIATE')
+                timeline.checkpoint(db,payload)
+        except (ValueError,TypeError,UnicodeError) as e: p.error(str(e))
+        print('Structured checkpoint saved locally.')
         return
     if a.mode == 'remember':
         try:
@@ -47,6 +60,9 @@ def main():
         jid = uuid.uuid4().hex
         # Do not accept forged runtime context through a caller's packet.
         packet.pop('prior_context', None)
+        if 'delta_check' in packet:
+            try: timeline.compare_delta(db,packet['delta_check'])
+            except (ValueError,TypeError,UnicodeError) as e: p.error(str(e))
         with db:
             db.execute("INSERT INTO jobs VALUES (?, 'queued', ?, NULL)", (jid, json.dumps(packet)))
             timeline.event(db,'job_queued',job=jid)
@@ -88,12 +104,21 @@ def main():
                 timeline.event(db,'session_started',session=sid,job=row['id'])
                 packet=json.loads(row['packet'])
                 packet['prior_context']=timeline.context(db)
+                delta=timeline.compare_delta(db,packet['delta_check']) if 'delta_check' in packet else None
                 encoded=json.dumps(packet)
                 if len(encoded.encode())>65536:
                     packet.pop('prior_context',None)
                     encoded=json.dumps(packet)
         if not row:
             time.sleep(0.15)
+            continue
+        if delta is not None:
+            # A structured comparison is exact and does not rely on a small model's opinion.
+            # This tests supplied values only; not their authenticity or any freeform claim.
+            with db:
+                db.execute("UPDATE jobs SET state='done', packet=NULL, verdict=? WHERE id=?", (json.dumps(delta),row['id']))
+                timeline.event(db,'session_finished',session=sid,job=row['id'],detail={'verdict':delta['verdict'],'method':'structured_delta'})
+            idle=time.monotonic()
             continue
         try:
             r = subprocess.run([sys.executable, str(HERE/'review.py'), '--runner', a.runner], input=encoded, capture_output=True, text=True, timeout=80)

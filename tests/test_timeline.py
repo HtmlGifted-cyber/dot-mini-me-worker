@@ -89,5 +89,35 @@ with open(sys.argv[sys.argv.index("--output-last-message")+1],"w") as f:
         self.assertEqual(h['events'][-1]['session'],'fictional-old-session')
         self.assertEqual(json.loads(self.call('status',jid))['result']['verdict'],'UNVERIFIED')
 
+
+    def test_structured_delta(self):
+        initial=self.history()['conversation_id']
+        baseline=dict(project='Alpha',version='1',facts={'trim':'blue','size':'large','count':4})
+        self.call('checkpoint',data=json.dumps(baseline))
+        self.call('checkpoint',data=json.dumps(baseline))
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.call('checkpoint',data=json.dumps(dict(baseline,facts={'trim':'red'})))
+        def check(current,candidate,baseline_version='1',project='Alpha'):
+            packet=dict(request='Compare current fixture to baseline',candidate='Structured facts',evidence='Fictional local fixture',delta_check=dict(project=project,baseline_version=baseline_version,version='2',current=current,candidate=candidate))
+            jid=self.call('submit',data=json.dumps(packet))
+            self.call('serve','--runner',str(self.runner),'--idle-exit','0.1')
+            return json.loads(self.call('status',jid))['result']
+        self.assertEqual(check({'trim':'gold'},{'trim':'blue'})['verdict'],'FIX')
+        result=check({'trim':'gold','size':'large'},{'trim':'gold'})
+        self.assertEqual(result['verdict'],'PASS')
+        details=json.loads(result['evidence'])
+        self.assertEqual(details['changed'],['trim'])
+        self.assertEqual(details['unchanged'],['size'])
+        self.assertEqual(details['unchecked'],['count'])
+        self.assertEqual(check({'trim':'gold'},{'trim':'gold','count':4})['verdict'],'UNVERIFIED')
+        self.assertEqual(check({'trim':'gold','size':'large'},{'size':'large'})['verdict'],'FIX')
+        self.assertEqual(check({'trim':'gold'},{'trim':'gold'},project='Other')['verdict'],'UNVERIFIED')
+        h=self.history()
+        self.assertEqual(h['conversation_id'],initial)
+        self.assertEqual(len([x for x in h['events'] if x['kind']=='owner_checkpoint']),1)
+        starts=[x for x in h['events'] if x['kind']=='session_started']
+        self.assertEqual(len({x['session'] for x in starts}),5)
+        self.assertEqual(self.history(self.other)['events'],[])
+
 if __name__=='__main__':
     unittest.main()

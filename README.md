@@ -1,5 +1,28 @@
 # Dot Mini-Me Worker
 
+**An independent local companion project inspired by OpenAI's ChatGPT Dot.**
+Created by [HtmlGifted-cyber](https://github.com/HtmlGifted-cyber), Mini-Me
+explores small, supervised AI workers that complement ChatGPT with local
+reviews, durable conversation continuity, and fresh task sessions.
+
+Explore [ChatGPT](https://chatgpt.com/), [OpenAI](https://openai.com/), and
+[ChatGPT Dots](https://learn.chatgpt.com/docs/dots). This project is independently
+developed; it is not an official OpenAI product, an internal Dot component, or
+a method for bypassing ChatGPT's permissions.
+
+### Companion AI skills
+
+The [AI Skills repository](https://github.com/HtmlGifted-cyber/ai-skills)
+contains the broader [ChatGPT → Dot skills](https://github.com/HtmlGifted-cyber/ai-skills/tree/master/chatgpt/dot)
+and a separately scoped [Mini-Me worker skill collection](https://github.com/HtmlGifted-cyber/ai-skills/tree/master/chatgpt/dot/mini-me).
+During setup, run `knowledge.py` to load and verify the worker manifest from
+the fixed GitMCP source. The worker automatically checks for newer verified
+guidance during reviews when the cached snapshot is older than one day.
+It loads only its manifest-listed worker skills, excluding the creation skill;
+the broader Dot directory is a reference for human readers, not a worker
+knowledge source. If remote access is blocked, an independently verified local
+snapshot can be imported as documented below.
+
 A local second check before handing work back. Submit the request, draft, and evidence. A separate process picks up the job and returns `PASS`, `FIX`, or `UNVERIFIED`. The main assistant owns the final decision.
 
 ## Install and run
@@ -152,3 +175,24 @@ regression suite and an actual local model review there before publishing
 source-only changes. Then review and apply the exact upstream revision to
 existing workers using their updater; verify their own identities and retained
 state. Do not automatically create workers or update a running review process.
+
+### Exact changed-fact checks
+
+Tiny local reviewers can miss a contradiction in natural-language claims. For
+a resumable review with exact fields, save an operator-approved redacted
+baseline and submit a structured delta using the normal local queue.
+
+```sh
+printf '%s' '{"project":"demo","version":"1","facts":{"color":"blue","count":4}}' |
+  .venv/bin/python queue_review.py checkpoint
+printf '%s' '{"request":"Compare demo v2","candidate":"Color is green","evidence":"Current fixture data","delta_check":{"project":"demo","baseline_version":"1","version":"2","current":{"color":"green","count":4},"candidate":{"color":"green"}}}' |
+  .venv/bin/python queue_review.py submit --auto
+```
+
+The structured result identifies changed, unchanged, added and unchecked
+fields. Contradictions or omitted changed fields return FIX, and candidate
+fields lacking current evidence return UNVERIFIED. PASS means the structured
+values match the *supplied* current facts; it does not authenticate the source,
+validate unrelated freeform text, or authorize any action. The session and
+verdict are recorded in the same local conversation. An absent baseline stays
+UNVERIFIED. Use the original independent-review workflow for other claims.
