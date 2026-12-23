@@ -196,3 +196,14 @@ values match the *supplied* current facts; it does not authenticate the source,
 validate unrelated freeform text, or authorize any action. The session and
 verdict are recorded in the same local conversation. An absent baseline stays
 UNVERIFIED. Use the original independent-review workflow for other claims.
+
+## Independent local task schedules
+
+Each named worker has its own optional private `state/schedule.json` and durable run receipts in `state/schedule.sqlite`. No ChatGPT task slot or external scheduling service is used. The owner or authorized parent assistant prepares this config; no model-generated tool or arbitrary command can create a task or another worker. A new install has no enabled schedule by default.
+
+Example:
+```json
+{"enabled":true,"timezone":"America/New_York","tasks":[{"id":"daily-queue","kind":"review-queue","at":"08:00","day":"daily"},{"id":"weekly-recap","kind":"recap","at":"08:15","day":"monday"}]}
+```
+
+Run `Mini-Me schedule --once` for one due-time check, `Mini-Me schedule --loop` in a supervised running process, or `Mini-Me schedule --status` for receipts. Supported fixed operations are local review queue servicing, local receipt recap, and `patch-sweep` only when an owner-installed Patch adapter exists. A Patch source must be a redacted snapshot in `state/intake`, explicitly mapped by source and filename in the private configuration. The scheduler cannot execute arbitrary commands, fetch credentials, install plugins, clone or create workers, or change external systems. If the host sleeps or stops, it can catch up at most the latest missed slot per task when restarted. An enabled task list alone does not mean a persistent process is running. The local model's interface remains review-only; never expose the creator skill or shell/configuration tools to it.

@@ -26,6 +26,7 @@ MAX_CACHE_AGE = 24 * 3600  # seconds before a cached snapshot is refreshed from 
 # Hard denylist. The creation skill must never reach a worker: no manifest name may
 # contain DENY_NAME and no skill text may mention DENY_TEXT (links or plain text).
 DENY_NAME = "mini-me"
+CREATOR_NAMES = ("worker-builder", "worker-creator", "agent-builder", "agent-creator", "self-replication", "self-replicate")
 DENY_TEXT = "mini-me-worker"
 NAME_RE = re.compile(r"[a-z0-9][a-z0-9-]{0,63}")
 DIGEST_RE = re.compile(r"[0-9a-f]{64}")
@@ -41,7 +42,7 @@ def parse_manifest(data):
             or not 0 < len(skills) <= MAX_SKILLS:
         raise ValueError("Invalid manifest")
     for name, digest in skills.items():
-        if not isinstance(name, str) or not NAME_RE.fullmatch(name) or DENY_NAME in name.lower():
+        if not isinstance(name, str) or not NAME_RE.fullmatch(name) or DENY_NAME in name.lower() or any(term in name.lower() for term in CREATOR_NAMES):
             raise ValueError("Manifest names a forbidden or invalid skill")
         if not isinstance(digest, str) or not DIGEST_RE.fullmatch(digest):
             raise ValueError("Invalid skill digest")
